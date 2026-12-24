@@ -1,4 +1,4 @@
-# Latchgraph
+# <img src="latchgraph.png" width="42" alt=""> Latchgraph
 
 **Before a Bittensor validator publishes weights, check whether the miner you scored still owns that UID.**
 
@@ -46,7 +46,7 @@ The check is linear in the snapshot sizes apart from sorting the UID list. It do
 
 ## Submission
 
-2026 Bittensor Global Hackathon · Developer Tools & Infrastructure · solo entry. Built during the event with AI-assisted coding. No pre-existing project.
+2026 Bittensor Global Hackathon · Developer Tools & Infrastructure · solo entry. Built during the event with AI-assisted coding and an AI-generated project icon. No pre-existing project.
 
 Start with validators that batch asynchronous evaluations. Offer the local check as a free CI gate, then pilot alerting across multiple subnets with operators who want private history. Measure stale scores caught before emission, false holds and time to rescore. No service uploads validator scores.
 
