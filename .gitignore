@@ -10,3 +10,6 @@ __pycache__/
 dist/
 node_modules/
 *.local.json
+
+*.db
+*.db-*

@@ -6,18 +6,66 @@ A score can outlive a registration. Latchgraph binds every score to its original
 
 [Open the live replay](https://tang-vu.github.io/latchgraph/) · [Watch the 49-second walkthrough](https://tang-vu.github.io/latchgraph/latchgraph.mp4)
 
-Download index.html for offline use. Switch to the uniform stress test, select an orange slot and compare the hotkeys. The JSON export includes the decision and the per-UID diff.
+**New in the live replay** · Start with SN1. UID 32 changed owners and held 8.43% of the quantized incentive proxy. Click **Replay late results** and inspect the retry queue. Switch to SN3 to see growth, SN64 for a clean control or the short stress case from the original video. The JSON export includes the decision and per-UID diff.
+
+## Run the worker gate
+
+A final check can tell you to stop. The worker gate also tells you where to resume. Each local SQLite database represents one evaluation task, scoring version, subnet incarnation and network. Dispatch a ticket per registration. A response from a replaced worker, a duplicate completion or a delayed reply after a registration changes cannot credit the new occupant. Completed work on the same registration can survive a restart. No server, wallet or daemon.
+
+~~~sh
+python3 bench.py           # replay real registrations, simulated worker order
+python3 replay.py          # rebuild the self-contained eight-subnet gallery
+python3 -m unittest -v
+# Optional read-only end-to-end check against the Finney archive
+python3 -m pip install -r requirements.txt
+python3 integration.py
+~~~
+
+**Observed replay**, blocks 9,785,084 → 9,792,284. All eight pairs are included in [cases](cases/). The harness dispatches all registrations, completes even UIDs first, reopens SQLite after the checkpoint and then delivers odd UID responses. Each job needs a result, including zero scores. Counts below are compared against a fresh evaluation of the entire current metagraph.
+
+| SN | Current registrations | Reusable jobs | Queue again or add | Late replies rejected |
+|---:|---:|---:|---:|---:|
+|1|256|237|19|11|
+|3|1310|1297|13|0|
+|9|256|256|0|0|
+|11|256|255|1|1|
+|18|257|256|1|0|
+|51|256|255|1|0|
+|64|256|256|0|0|
+|120|1000|976|24|11|
+|**Total**|**3847**|**3788**|**59**|**23**|
+
+This is a selected sample and a controlled workload. Reuse depends on an unchanged task and a policy that lets a score live that long. Rejected replies are a subset of invalidated jobs. The counts do not estimate network-wide prevalence or measured speedup. Only SN1 had a changed positive proxy score. To independently fetch one pair, run `python3 capture.py 1 --network archive --lookback 7200 --end 9792284 --out pair.local.json`.
+
+### Embed in a validator
+
+~~~python
+from roundbook import RoundBook, checkpoint
+book = RoundBook("task-17.db")
+checkpoint(book, graph_at_dispatch, "finney")
+for job in book.lease(limit=32):
+    dispatch(job)  # your queue receives uid, hotkey, birth and an opaque ticket
+# In your trusted result handler
+accepted = book.finish(job_ticket, score)
+# Retire replaced leases before releasing any vector
+state = checkpoint(book, graph_now, "finney")
+if not state["pending"]:
+    preview = book.release("finney", graph_now.netuid,
+                           graph_now.network_registered_at, graph_now.block)
+~~~
+
+Keep tickets in trusted worker infrastructure. Use abandon(ticket) on timeout or restart_workers() after stopping all workers. Feed complete canonical graphs in order. Sync rejects a changed subnet birth, changed network, rollback or conflicting snapshot at the same height. release() rejects partial rounds and zero vectors. CLEAR refers only to scored identities. The queue can still require new evaluations. Use new files for new tasks. This is a single-host coordinator with serialized SQLite writes and unencrypted local state. Do not copy a live database across machines. Check chain freshness again before using any score. See [integration.py](integration.py) for a runnable adapter without a wallet.
 
 ## Run in under a minute
 
 Python 3.11+ in the project directory. No dependencies for replay.
 
 ~~~sh
-python3 latchgraph.py sn1.json --stress --json audit.local.json
+python3 latchgraph.py sn1.json --stress --html short.local.html --json audit.local.json
 python3 -m unittest -v
 ~~~
 
-Open the generated index.html. Treat the report as data from the supplied snapshots. Never broadcast a vector directly from the report.
+Open short.local.html. Treat the report as data from the supplied snapshots. Never broadcast a vector directly from the report.
 
 | Finney SN1, blocks 9,790,913 → 9,791,093 | Changed registrations | Scored changes | Original u16 share at risk |
 | --- | ---: | ---: | ---: |

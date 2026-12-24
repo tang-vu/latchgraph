@@ -87,7 +87,7 @@ def render(case,out,stress=False):
 def main(argv=None):
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('round',nargs='?',default='sn1.json',help='metagraph pair and bound scores')
-    p.add_argument('--html',default='index.html')
+    p.add_argument('--html',default='report.local.html')
     p.add_argument('--json',dest='result')
     p.add_argument('--stress',action='store_true',help='add a uniform-score counterfactual')
     args=p.parse_args(argv)

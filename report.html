@@ -20,14 +20,21 @@ table{width:100%;border-collapse:collapse;text-align:left;white-space:nowrap}td,
 @media(max-width:700px){#grid{grid-template-columns:repeat(16,1fr)}.panel{padding:10px 12px}.metrics small{font-size:9px}nav button{font-size:11px}.metrics div{padding:14px 0}.key{gap:10px}}
 </style>
 <header><span>Latchgraph</span><small>Validator tools / read only</small><button id="save">Export JSON ↓</button></header>
-<main><div class="bar"><div><small id="subnet"></small><h1>Who earned this weight?</h1></div><nav><button id="base">Recorded inputs</button><button id="stress">Uniform stress test</button></nav></div>
+<main><div class="bar"><div><small id="subnet"></small><h1>Who earned this weight?</h1></div><nav><select id="archive" aria-label="Dataset"></select><button id="base">Recorded inputs</button><button id="stress">Uniform stress test</button></nav></div>
 <p id="source"></p>
-<div class="metrics"><div><small>Decision</small><b id="status"></b></div><div><small>Changed UIDs</small><b id="count"></b></div><div><small>Weight at risk</small><b id="risk"></b></div></div>
+<div id="operator" class="panel" hidden>
+<div class="bar"><h2>Worker recovery · SQLite replay</h2><button id="run">Replay late results →</button></div>
+<p id="worker" aria-live="polite"></p>
+<details><summary>Eight subnets · how the benchmark works</summary>
+<p>At block 9,785,084 a test harness leases every registration. Even UIDs finish before the process restarts. Odd UIDs reply after block 9,792,284. The SQLite gate preserves unchanged work and rejects old tickets. Each current UID needs a score, including zero. The operator can re-evaluate only the pending identities.</p>
+<p>3,788 of 3,847 current jobs reusable · 59 queued · 23 late replies rejected. Real registration data, simulated workers. Reuse assumes the same scoring task and a policy that permits reuse. This does not measure time or funds saved.</p>
+<a style="color:var(--mint)" href="https://github.com/tang-vu/latchgraph#run-the-worker-gate">Reproduce with Python ↗</a></details></div>
+<div class="metrics"><div><small>Score check</small><b id="status"></b></div><div><small>Changed UIDs</small><b id="count"></b></div><div><small>Weight at risk</small><b id="risk"></b></div></div>
 <div class="panel"><div class="bar"><h2 id="title">Registration map</h2><div class="key"><span>Idle</span><span>Scored</span><span>Changed · solid if exposed</span></div></div>
 <div id="grid" aria-label="Inspect a UID"></div><div id="focus" aria-live="polite"></div></div>
 <section class="bar"><h2>Weight diff</h2><select id="filter" aria-label="Filter rows"><option value="changed">Changed slots</option><option value="risk">At risk</option><option value="scored">Scored</option><option value="all">All slots</option></select></section>
 <div class="scroll"><table><thead><tr><th>UID</th><th>Reason</th><th>Scored key</th><th>Current key</th><th>Raw u16</th><th>After guard</th></tr></thead><tbody id="rows"></tbody></table></div>
-<p id="note"></p><p>Risk measures the share of the original quantized vector assigned to changed registrations. The guard removes those scores and rescales the rest. This is a replay before subnet clipping, consensus or emissions. A clear result covers identity continuity only.</p></main>
+<p id="note"></p><p>Risk measures the share of the original quantized vector assigned to changed registrations. The guard removes those scores and rescales the rest. This is a replay before subnet clipping, consensus or emissions. CLEAR covers only the supplied positive scores. The worker gate separately requires every current job to finish.</p></main>
 <script>
 const reports=/* REPORT */null;
 const $=id=>document.getElementById(id),put=(id,s)=>$(id).textContent=s;
@@ -48,8 +55,26 @@ function rows(){
  tr.onclick=()=>detail(r);box.append(tr)}
  if(!box.children.length){const td=node('td','No slots match this filter.');td.colSpan=6;box.append(node('tr',''));box.firstChild.append(td)}
 }
+const gallery=!!reports[0].work
+if(gallery)reports.forEach((r,i)=>{const o=node('option',r.work?'SN'+r.netuid+' · 7,200 blocks':i===reports.length-1?'SN1 · short stress':'SN1 · short control');o.value=i;$('archive').append(o)})
+$('archive').hidden=!gallery;$('archive').onchange=()=>{selected=null;show(+$('archive').value)}
+$('base').hidden=gallery
 function show(i){
  active=i;const v=reports[i];put('source',v.source);put('subnet',v.network+' / SN'+v.netuid+' / blocks '+v.start+' → '+v.end);
+ if(gallery)$('archive').value=i
+ $('operator').hidden=!v.work
+ if(v.work){
+  const w=v.work
+  put('worker',w.before+' jobs dispatched. Even UIDs finish, then the worker pool restarts. What happens to the late replies?')
+  let step=0
+  put('run','Replay late results →')
+  $('run').onclick=()=>{
+    step=(step+1)%3
+    const wait=v.rows.filter(r=>r.after&&r.reason!=='stable').map(r=>r.uid)
+    put('worker',step===1?w.late+' stale replies rejected · '+w.reuse+' current jobs reusable · '+w.evaluate+' need evaluation. '+(w.evaluate?'Release blocked until scores arrive.':'No pending jobs.'):step===2?(wait.length?'Queue UIDs '+wait.join(', ')+'. Never reassign old scores.':'Clean control. Every job survived.'):'Restart replay · '+w.before+' jobs dispatched on the first metagraph.')
+    put('run',['Replay late results →','Inspect retry queue','Reset replay'][step])
+  }
+ }
  put('status',v.status);$('status').className=v.status==='HOLD'?'warn':'';
  put('risk',(v.exposed*100).toFixed(2)+'%');put('count',v.churn+' / '+v.rows.length);
  put('note',v.stale.length+' scored slots require a fresh evaluation. '+(v.retained_units?'Review the remaining vector before use.':'No surviving weight. Do not broadcast.'));
@@ -58,9 +83,9 @@ function show(i){
  const el=node('button','');el.title='UID '+r.uid+' · '+r.reason;el.setAttribute('aria-label',el.title);el.dataset.uid=r.uid;
  el.className=r.at_risk?'risk':r.reason!=='stable'?'changed':r.score?'scored':'';
  el.onclick=()=>detail(r);$('grid').append(el)}
- detail(v.rows.find(r=>r.uid===selected)||v.rows.find(r=>r.at_risk)||v.rows.find(r=>r.reason!=='stable')||v.rows[0]);rows();
+ detail(v.rows.find(r=>r.at_risk)||v.rows.find(r=>r.uid===selected)||v.rows.find(r=>r.reason!=='stable')||v.rows[0]);rows();
 }
-$('filter').onchange=rows;$('stress').hidden=reports.length<2;$('base').onclick=()=>show(0);$('stress').onclick=()=>show(1);
+$('filter').onchange=rows;$('stress').hidden=gallery||reports.length<2;$('base').onclick=()=>show(0);$('stress').onclick=()=>show(1);
 $('save').onclick=()=>{const a=node('a','');a.href=URL.createObjectURL(new Blob([JSON.stringify(reports[active],null,2)],{type:'application/json'}));a.download='latchgraph-'+reports[active].end+'-'+active+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1500)};
 show(0)
 </script></html>
