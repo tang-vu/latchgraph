@@ -4,7 +4,9 @@
 
 A score can outlive a registration. Latchgraph binds every score to its original UID, hotkey and registration block. It compares that identity with a second metagraph and flags removed, reassigned and re-registered slots. Everything after capture runs offline. No wallet or write access.
 
-[Open the interactive replay](index.html) by downloading the file and opening it in a browser. Switch to the uniform stress test, select an orange slot and compare the hotkeys. The JSON export includes the decision and the per-UID diff.
+[Open the live replay](https://tang-vu.github.io/latchgraph/) · [Watch the 49-second walkthrough](https://tang-vu.github.io/latchgraph/latchgraph.mp4)
+
+Download index.html for offline use. Switch to the uniform stress test, select an orange slot and compare the hotkeys. The JSON export includes the decision and the per-UID diff.
 
 ## Run in under a minute
 
