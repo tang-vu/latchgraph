@@ -6,7 +6,7 @@ A score can outlive a registration. Latchgraph binds every score to its original
 
 [Open the live replay](https://tang-vu.github.io/latchgraph/) · [Watch the 49-second walkthrough](https://tang-vu.github.io/latchgraph/latchgraph.mp4)
 
-**New in the live replay** · Start with SN1. UID 32 changed owners and held 8.43% of the quantized incentive proxy. Click **Replay late results** and inspect the retry queue. Switch to SN3 to see growth, SN64 for a clean control or the short stress case from the original video. The JSON export includes the decision and per-UID diff.
+**New in the live replay** · Start with SN1. UID 32 changed owners and held 8.43% of the quantized incentive proxy. Click **Replay late results** and inspect the retry queue. Switch to SN3 to see growth, SN64 for a clean control or the short stress case from the [original video](control.mp4). The JSON export includes the decision and per-UID diff.
 
 ## Run the worker gate
 
