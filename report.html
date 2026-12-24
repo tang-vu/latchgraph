@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Latchgraph · Validator replay</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0c1416;color:#e9f2f0;font:15px system-ui,sans-serif;--mint:#78f2bf;--muted:#9dafb2;--warn:#ffaf71;--rule:#304043}
+main,header{max-width:1170px;margin:auto;padding:25px 4%}header,.bar,.key,nav{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px}
+header{border-bottom:1px solid var(--rule);font-weight:bold;font-size:20px}header span:first-child:before{content:"";display:inline-block;width:12px;height:15px;border:3px solid var(--mint);border-left:6px double var(--mint);margin-right:12px;vertical-align:-3px;transform:skew(-12deg)}
+.label,small,code,button,select,td,th{font:13px ui-monospace,monospace}small,.label,th{color:var(--muted);text-transform:uppercase;letter-spacing:.09em;font-size:11px}
+button,select{cursor:pointer;color:#dae6e5;background:#192628;border:1px solid #344649;border-radius:6px;padding:11px}button:hover,select:focus,button:focus-visible{outline:2px solid var(--mint)}button[aria-pressed=true],#save{background:var(--mint);color:#0c2422}
+h1{font-size:clamp(30px,4vw,50px);letter-spacing:-.055em;line-height:1.05;margin:10px 0 15px}h2{font-weight:600;font-size:18px;letter-spacing:-.02em}p{color:var(--muted);line-height:1.55;margin:9px 0}
+#grid{display:grid;grid-template-columns:repeat(32,1fr);gap:4px;margin:16px 0}#grid button{aspect-ratio:1.2;background:#2b4143;padding:0;border:0;border-radius:2px}
+#grid .scored{background:#68d1a4}#grid .changed{background:#64523e;border:1px solid var(--warn)}#grid .risk{background:var(--warn)}
+#grid .chosen{outline:2px solid white;outline-offset:1px}#grid button:hover{filter:brightness(1.7)}
+.metrics{display:grid;grid-template-columns:repeat(3,1fr);margin:23px 0;border-block:1px solid var(--rule)}
+.metrics div{padding:20px 0}.metrics b{display:block;font-size:clamp(22px,4vw,38px);letter-spacing:-.04em}
+.panel{background:#122022;padding:17px 22px;border:1px solid var(--rule);border-radius:12px}
+.key{font-size:12px;color:#b9cacc;justify-content:start;gap:18px}.key span:before{content:"■ ";color:#55787a}.key span:nth-child(2):before{color:var(--mint)}.key span:nth-child(3):before{color:var(--warn)}
+#focus{margin-top:15px;padding:15px 0 0;border-top:1px solid var(--rule);overflow-wrap:anywhere;line-height:1.9}#focus code{display:block;color:var(--muted)}#status{color:var(--mint)}#status.warn,.warn{color:var(--warn)}
+table{width:100%;border-collapse:collapse;text-align:left;white-space:nowrap}td,th{padding:12px 10px;border-bottom:1px solid var(--rule)}td:first-child{color:var(--mint)}.scroll{overflow:auto;max-height:375px}th{position:sticky;top:0;background:#0c1416}section.bar{margin-top:18px}#source{font-size:14px}nav{justify-content:start;gap:5px}
+@media(max-width:700px){#grid{grid-template-columns:repeat(16,1fr)}.panel{padding:10px 12px}.metrics small{font-size:9px}nav button{font-size:11px}.metrics div{padding:14px 0}.key{gap:10px}}
+</style>
+<header><span>Latchgraph</span><small>Validator tools / read only</small><button id="save">Export JSON ↓</button></header>
+<main><div class="bar"><div><small id="subnet"></small><h1>Who earned this weight?</h1></div><nav><button id="base">Recorded inputs</button><button id="stress">Uniform stress test</button></nav></div>
+<p id="source"></p>
+<div class="metrics"><div><small>Decision</small><b id="status"></b></div><div><small>Changed UIDs</small><b id="count"></b></div><div><small>Weight at risk</small><b id="risk"></b></div></div>
+<div class="panel"><div class="bar"><h2 id="title">Registration map</h2><div class="key"><span>Idle</span><span>Scored</span><span>Changed · solid if exposed</span></div></div>
+<div id="grid" aria-label="Inspect a UID"></div><div id="focus" aria-live="polite"></div></div>
+<section class="bar"><h2>Weight diff</h2><select id="filter" aria-label="Filter rows"><option value="changed">Changed slots</option><option value="risk">At risk</option><option value="scored">Scored</option><option value="all">All slots</option></select></section>
+<div class="scroll"><table><thead><tr><th>UID</th><th>Reason</th><th>Scored key</th><th>Current key</th><th>Raw u16</th><th>After guard</th></tr></thead><tbody id="rows"></tbody></table></div>
+<p id="note"></p><p>Risk measures the share of the original quantized vector assigned to changed registrations. The guard removes those scores and rescales the rest. This is a replay before subnet clipping, consensus or emissions. A clear result covers identity continuity only.</p></main>
+<script>
+const reports=/* REPORT */null;
+const $=id=>document.getElementById(id),put=(id,s)=>$(id).textContent=s;
+let active=0,selected;
+function node(tag,text){const e=document.createElement(tag);e.textContent=text;return e}
+function detail(r){
+ selected=r.uid;document.querySelectorAll('#grid button').forEach(e=>e.classList.toggle('chosen',+e.dataset.uid===r.uid));
+ const desc=x=>x?x[0]+' • registered at '+x[1]:'No registration';
+ $('focus').replaceChildren(node('b','UID '+r.uid+' / '+r.reason+'  ·  '+r.units+' → '+r.retained+' units'),node('code','Then   '+desc(r.before)),node('code','Now    '+desc(r.after)));
+}
+function rows(){
+ const filter=$('filter').value, box=$('rows');box.replaceChildren();
+ for(const r of reports[active].rows){
+ if(filter==='changed'&&r.reason==='stable'||filter==='risk'&&!r.at_risk||filter==='scored'&&!r.score)continue;
+ const short=x=>x?x[0].slice(0,6)+'…'+x[0].slice(-5):'—';
+ const tr=node('tr','');if(r.at_risk)tr.className='warn';
+ for(const v of [r.uid,r.reason,short(r.before),short(r.after),r.units,r.retained])tr.append(node('td',v));
+ tr.onclick=()=>detail(r);box.append(tr)}
+ if(!box.children.length){const td=node('td','No slots match this filter.');td.colSpan=6;box.append(node('tr',''));box.firstChild.append(td)}
+}
+function show(i){
+ active=i;const v=reports[i];put('source',v.source);put('subnet',v.network+' / SN'+v.netuid+' / blocks '+v.start+' → '+v.end);
+ put('status',v.status);$('status').className=v.status==='HOLD'?'warn':'';
+ put('risk',(v.exposed*100).toFixed(2)+'%');put('count',v.churn+' / '+v.rows.length);
+ put('note',v.stale.length+' scored slots require a fresh evaluation. '+(v.retained_units?'Review the remaining vector before use.':'No surviving weight. Do not broadcast.'));
+ $('base').setAttribute('aria-pressed',i===0);$('stress').setAttribute('aria-pressed',i===1);
+ $('grid').replaceChildren();for(const r of v.rows){
+ const el=node('button','');el.title='UID '+r.uid+' · '+r.reason;el.setAttribute('aria-label',el.title);el.dataset.uid=r.uid;
+ el.className=r.at_risk?'risk':r.reason!=='stable'?'changed':r.score?'scored':'';
+ el.onclick=()=>detail(r);$('grid').append(el)}
+ detail(v.rows.find(r=>r.uid===selected)||v.rows.find(r=>r.at_risk)||v.rows.find(r=>r.reason!=='stable')||v.rows[0]);rows();
+}
+$('filter').onchange=rows;$('stress').hidden=reports.length<2;$('base').onclick=()=>show(0);$('stress').onclick=()=>show(1);
+$('save').onclick=()=>{const a=node('a','');a.href=URL.createObjectURL(new Blob([JSON.stringify(reports[active],null,2)],{type:'application/json'}));a.download='latchgraph-'+reports[active].end+'-'+active+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1500)};
+show(0)
+</script></html>
