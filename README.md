@@ -12,6 +12,20 @@ A score can outlive a registration. Latchgraph binds every score to its original
 
 Open **Check your own registrations and scores**. Two identities share a snapshot. Ada kept her key but registered again at block 12. The gate holds the batch. Change 12 to 1 and check again. You can also load a capture.py file. The comparison runs locally, including in a downloaded copy. It cannot validate the origin or completeness of snapshots. The browser accepts up to 4,096 registrations per snapshot. Run `node --test test_compare.cjs` to compare every bundled UID with Python.
 
+## Walkthrough in four frames
+
+![Inspect an exposed score on SN1](latchgraph-1.png)
+
+<details><summary>View the remaining steps</summary>
+
+![Rebuild the retry queue](latchgraph-2.png)
+
+![Catch newly registered miners](latchgraph-3.png)
+
+![Compare a stable control](latchgraph-4.png)
+
+</details>
+
 ## Run the worker gate
 
 A final check can tell you to stop. The worker gate also tells you where to resume. Each local SQLite database represents one evaluation task, scoring version, subnet incarnation and network. Dispatch a ticket per registration. A response from a replaced worker, a duplicate completion or a delayed reply after a registration changes cannot credit the new occupant. Completed work on the same registration can survive a restart. No server, wallet or daemon.
