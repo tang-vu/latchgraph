@@ -8,6 +8,10 @@ A score can outlive a registration. Latchgraph binds every score to its original
 
 **New in the live replay** · Start with SN1. UID 32 changed owners and held 8.43% of the quantized incentive proxy. Click **Replay late results** and inspect the retry queue. Switch to SN3 to see growth, SN64 for a clean control or the short stress case from the [original video](control.mp4). The JSON export includes the decision and per-UID diff.
 
+### Try to fool the gate
+
+Open **Check your own registrations and scores**. Two identities share a snapshot. Ada kept her key but registered again at block 12. The gate holds the batch. Change 12 to 1 and check again. You can also load a capture.py file. The comparison runs locally, including in a downloaded copy. It cannot validate the origin or completeness of snapshots. The browser accepts up to 4,096 registrations per snapshot. Run `node --test test_compare.cjs` to compare every bundled UID with Python.
+
 ## Run the worker gate
 
 A final check can tell you to stop. The worker gate also tells you where to resume. Each local SQLite database represents one evaluation task, scoring version, subnet incarnation and network. Dispatch a ticket per registration. A response from a replaced worker, a duplicate completion or a delayed reply after a registration changes cannot credit the new occupant. Completed work on the same registration can survive a restart. No server, wallet or daemon.
@@ -41,12 +45,12 @@ This is a selected sample and a controlled workload. Reuse depends on an unchang
 
 ~~~python
 from roundbook import RoundBook, checkpoint
-book = RoundBook("task-17.db")
+book = RoundBook("task-17.db", task="prompt-17/model-v3/rubric-1")
 checkpoint(book, graph_at_dispatch, "finney")
-for job in book.lease(limit=32):
+for job in book.lease(limit=32, ttl_blocks=50):
     dispatch(job)  # your queue receives uid, hotkey, birth and an opaque ticket
 # In your trusted result handler
-accepted = book.finish(job_ticket, score)
+accepted = book.finish_many(completed_pairs)  # iterable of (ticket, score)
 # Retire replaced leases before releasing any vector
 state = checkpoint(book, graph_now, "finney")
 if not state["pending"]:
@@ -54,7 +58,11 @@ if not state["pending"]:
                            graph_now.network_registered_at, graph_now.block)
 ~~~
 
-Keep tickets in trusted worker infrastructure. Use abandon(ticket) on timeout or restart_workers() after stopping all workers. Feed complete canonical graphs in order. Sync rejects a changed subnet birth, changed network, rollback or conflicting snapshot at the same height. release() rejects partial rounds and zero vectors. CLEAR refers only to scored identities. The queue can still require new evaluations. Use new files for new tasks. This is a single-host coordinator with serialized SQLite writes and unencrypted local state. Do not copy a live database across machines. Check chain freshness again before using any score. See [integration.py](integration.py) for a runnable adapter without a wallet.
+Named rounds reject a different task, a missing task or reuse of unbound legacy scores. Give each input and scoring version a unique task ID. A lease with a TTL expires at the first trusted sync at or beyond the deadline, even after a restart. Wall time does not advance it. A completion accepted before that sync stays complete if the registration survives. A TTL never replaces a final chain freshness check.
+
+**Local write benchmark.** On the bundled SN120 input, storing 1,000 simulated replies took a median 4,953.767 ms one at a time, 171.608 ms in groups of 32 and 9.088 ms in a single transaction. These are seven trials per configuration after warmup on one Linux filesystem. All three modes produced identical releases after reopening. This measures SQLite result persistence only. Network, inference, waiting to fill a batch, dispatch and verification are excluded. Pick a bounded flush interval for your workers. See [raw results](measurements.json) or run `python3 throughput.py` on your own disk.
+
+A batch contains up to 65,536 replies. Invalid input aborts all writes. Each valid ticket is accepted at most once. Expired or duplicate replies return False in place. Keep tickets in trusted worker infrastructure. Use abandon(ticket) on timeout or restart_workers() after stopping all workers. Feed complete canonical graphs in order. Sync rejects a changed subnet birth, changed network, rollback or conflicting snapshot at the same height. release() rejects partial rounds and zero vectors. CLEAR refers only to scored identities. The queue can still require new evaluations. Use new files for new tasks. This is a single-host coordinator with serialized SQLite writes and unencrypted local state. Do not copy a live database across machines. Check chain freshness again before using any score. See [integration.py](integration.py) for a runnable adapter without a wallet.
 
 ## Run in under a minute
 

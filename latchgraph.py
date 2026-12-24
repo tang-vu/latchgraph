@@ -80,7 +80,7 @@ def render(case,out,stress=False):
                                  source="Stress test • uniform simulated scores, same snapshots")))
     template=Path(__file__).with_name('report.html').read_text()
     payload=json.dumps(views,ensure_ascii=True,separators=(',',':')).replace('<','\\u003c')
-    Path(out).write_text(template.replace('/* REPORT */null',payload))
+    Path(out).write_text(template.replace('/* ENGINE */',Path(__file__).with_name('assess.js').read_text()).replace('/* REPORT */null',payload))
     return views
 
 

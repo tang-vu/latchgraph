@@ -84,3 +84,54 @@ class Race(unittest.TestCase):
     def test_recorded_race(self):
         stats=exercise(json.loads(Path('cases/sn1.json').read_text()))
         self.assertEqual((stats['reuse'],stats['evaluate'],stats['late'],stats['stale']),(237,19,11,[32]))
+
+
+class Batches(unittest.TestCase):
+    def setUp(self):
+        tmp=TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.path=Path(tmp.name)/'jobs.db'
+        self.book=RoundBook(self.path,task='prompt/1')
+        self.data=[[0,'A',1],[1,'B',1]]
+        self.net=('finney',1,0)
+        self.book.sync(*self.net,3,self.data)
+
+    def test_atomic_validation(self):
+        a,b=[j['ticket'] for j in self.book.lease(2)]
+        for invalid in (None,True,float('inf'),float('nan'),-1,2**4096):
+            with self.assertRaises(ValueError):self.book.finish_many([(a,3),(b,invalid)])
+        self.assertEqual(self.book.status()['ready'],0)
+        self.assertEqual(self.book.finish_many([(a,1),(a,8),(b,2)]),[True,False,True])
+        self.assertEqual(self.book.release(*self.net,3)['scores'],{0:1,1:2})
+
+    def test_racing_batches(self):
+        items=[(j['ticket'],1) for j in self.book.lease(2)]
+        with ThreadPoolExecutor(4) as workers:
+            results=list(workers.map(self.book.finish_many,[items]*4))
+        self.assertEqual(results.count([True,True]),1)
+        self.assertEqual(results.count([False,False]),3)
+
+    def test_exclusive_deadline_across_restart(self):
+        old=self.book.lease(ttl_blocks=2)[0]['ticket']
+        b=RoundBook(self.path,task='prompt/1')
+        self.assertEqual(b.sync(*self.net,4,self.data)['in_flight'],[0])
+        self.assertEqual(b.sync(*self.net,5,self.data)['in_flight'],[])
+        fresh=b.lease()[0]['ticket']
+        self.assertEqual(b.finish_many([(old,9),(fresh,1)]),[False,True])
+
+    def test_task_mismatch(self):
+        for task in ('prompt/2',None,' '):
+            with self.assertRaises(ValueError):RoundBook(self.path,task=task)
+        plain=self.path.with_name('legacy.db')
+        old=RoundBook(plain)
+        old.sync(*self.net,3,self.data)
+        with old.tx() as db:
+            db.execute('DROP TABLE binding')
+            db.execute('ALTER TABLE jobs DROP COLUMN deadline')
+        with self.assertRaises(ValueError):RoundBook(plain,task='new')
+        self.assertEqual(RoundBook(plain).status()['total'],2)
+
+    def test_deadline_input(self):
+        for ttl in (0,-1,True,0.5,2**63-1):
+            with self.assertRaises(ValueError):self.book.lease(ttl_blocks=ttl)
+        self.assertEqual(self.book.status()['in_flight'],[])

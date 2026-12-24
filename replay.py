@@ -12,4 +12,6 @@ case=json.loads(Path('sn1.json').read_text())
 reports.extend([assess(case), assess(dict(case,scores=[[u,1] for u,_,_ in case['before']],
     source="Stress test • uniform simulated scores on the short capture"))])
 payload=json.dumps(reports,separators=(',',':'),ensure_ascii=True).replace('<','\\u003c')
-Path('index.html').write_text(Path('report.html').read_text().replace('/* REPORT */null',payload))
+template=Path('report.html').read_text().replace('/* ENGINE */',Path('assess.js').read_text())
+times=json.dumps(json.loads(Path('measurements.json').read_text())).replace('<',r'\u003c')
+Path('index.html').write_text(template.replace('/* TIMINGS */null',times).replace('/* REPORT */null',payload))

@@ -10,7 +10,7 @@ def exercise(case):
     check = assess(case)
     with TemporaryDirectory() as d:
         path=Path(d)/'round.db'
-        gate=RoundBook(path)
+        gate=RoundBook(path,task='capture-replay-v1')
         # A synthetic genesis sentinel is shared only within this paired capture.
         # capture.py already checks both real network registration heights agree.
         prefix=(case['network'],case['netuid'],0)
@@ -18,15 +18,13 @@ def exercise(case):
         work=gate.lease(65536)
         values=dict(case['scores'])
         # Even UIDs finish first. Odd UIDs return after refresh and a restart.
-        for t in work:
-            if t['uid']%2==0:
-                if not gate.finish(t["ticket"],values.get(t["uid"],0)): raise RuntimeError("unexpected lost lease")
-        gate=RoundBook(path)
+        def results(parity):
+            return [(t["ticket"],values.get(t["uid"],0)) for t in work if t["uid"]%2==parity]
+        if not all(gate.finish_many(results(0))):
+            raise RuntimeError("unexpected lost lease")
+        gate=RoundBook(path,task='capture-replay-v1')
         gate.sync(*prefix,case['end'],case['after'])
-        late=0
-        for t in work:
-            if t['uid']%2:
-                late+=not gate.finish(t['ticket'],values.get(t['uid'],0))
+        late=gate.finish_many(results(1)).count(False)
         report=gate.status()
         expected=[r['uid'] for r in check['rows'] if r['reason'] not in ('stable','removed')]
         if report['pending']!=expected:
