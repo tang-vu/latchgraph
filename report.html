@@ -1,29 +1,72 @@
 <!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Latchgraph · Validator replay</title>
-<style>
-*{box-sizing:border-box}body{margin:0;background:#0c1416;color:#e9f2f0;font:15px system-ui,sans-serif;--mint:#78f2bf;--muted:#9dafb2;--warn:#ffaf71;--rule:#304043}
-main,header{max-width:1170px;margin:auto;padding:25px 4%}header,.bar,.key,nav{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px}
-header{border-bottom:1px solid var(--rule);font-weight:bold;font-size:20px}header span:first-child:before{content:"";display:inline-block;width:12px;height:15px;border:3px solid var(--mint);border-left:6px double var(--mint);margin-right:12px;vertical-align:-3px;transform:skew(-12deg)}
-.label,small,code,button,select,td,th{font:13px ui-monospace,monospace}small,.label,th{color:var(--muted);text-transform:uppercase;letter-spacing:.09em;font-size:11px}
-button,select{cursor:pointer;color:#dae6e5;background:#192628;border:1px solid #344649;border-radius:6px;padding:11px}button:hover,select:focus,button:focus-visible{outline:2px solid var(--mint)}button[aria-pressed=true],#save{background:var(--mint);color:#0c2422}
-h1{font-size:clamp(30px,4vw,50px);letter-spacing:-.055em;line-height:1.05;margin:10px 0 15px}h2{font-weight:600;font-size:18px;letter-spacing:-.02em}p{color:var(--muted);line-height:1.55;margin:9px 0}
-#grid{display:grid;grid-template-columns:repeat(32,1fr);gap:4px;margin:16px 0}#grid button{aspect-ratio:1.2;background:#2b4143;padding:0;border:0;border-radius:2px}
-#grid .scored{background:#68d1a4}#grid .changed{background:#64523e;border:1px solid var(--warn)}#grid .risk{background:var(--warn)}
-#grid .chosen{outline:2px solid white;outline-offset:1px}#grid button:hover{filter:brightness(1.7)}
-.metrics{display:grid;grid-template-columns:repeat(3,1fr);margin:23px 0;border-block:1px solid var(--rule)}
-.metrics div{padding:20px 0}.metrics b{display:block;font-size:clamp(22px,4vw,38px);letter-spacing:-.04em}
-.panel{background:#122022;padding:17px 22px;border:1px solid var(--rule);border-radius:12px}
-.key{font-size:12px;color:#b9cacc;justify-content:start;gap:18px}.key span:before{content:"■ ";color:#55787a}.key span:nth-child(2):before{color:var(--mint)}.key span:nth-child(3):before{color:var(--warn)}
-#focus{margin-top:15px;padding:15px 0 0;border-top:1px solid var(--rule);overflow-wrap:anywhere;line-height:1.9}#focus code{display:block;color:var(--muted)}#status{color:var(--mint)}#status.warn,.warn{color:var(--warn)}
-table{width:100%;border-collapse:collapse;text-align:left;white-space:nowrap}td,th{padding:12px 10px;border-bottom:1px solid var(--rule)}td:first-child{color:var(--mint)}.scroll{overflow:auto;max-height:375px}th{position:sticky;top:0;background:#0c1416}section.bar{margin-top:18px}#source{font-size:14px}nav{justify-content:start;gap:5px}
-@media(max-width:700px){#grid{grid-template-columns:repeat(16,1fr)}.panel{padding:10px 12px}.metrics small{font-size:9px}nav button{font-size:11px}.metrics div{padding:14px 0}.key{gap:10px}}
-
-#lab, #speed{margin:12px 0;padding:13px 16px}summary{cursor:pointer;color:var(--mint);font-weight:600}textarea{display:block;width:100%;background:#091213;color:#c2ebe4;resize:vertical;padding:12px;line-height:1.4;border:1px solid var(--rule);border-radius:8px;margin:14px 0}input{max-width:100%}#check{background:var(--mint);color:#092824}#message{overflow-wrap:anywhere}.timing{display:grid;grid-template-columns:100px 1fr 92px;align-items:center;gap:8px;margin:12px 0}.timing span{background:var(--mint);height:10px;border-radius:6px;min-width:2px}.timing code:last-child{text-align:right}
-</style>
-<header><span>Latchgraph</span><small>Validator tools / read only</small><button id="save">Export JSON ↓</button></header>
-<main><div class="bar"><div><small id="subnet"></small><h1>Who earned this weight?</h1></div><nav><select id="archive" aria-label="Dataset"></select><button id="base">Recorded inputs</button><button id="stress">Uniform stress test</button></nav></div>
-<p id="source"></p>
+<style>@font-face{font-family:Space;src:url(space-grotesk.woff2);font-display:swap;font-weight:300 700}
+@font-face{font-family:Mono;src:url(mono.woff2);font-display:swap;font-weight:500}
+*{box-sizing:border-box}body{margin:0;--bg:#080d11;--dim:#91a6b1;--mint:#84fce1;--warn:#ff875e;--line:#27373f;background:var(--bg);color:#ecf5f6;font:400 15px/1.5 Space,Arial,sans-serif;color-scheme:dark}
+.shell{max-width:1390px;width:92%;margin:auto}.bar,nav,.logo,.key,.context,.detailTop,.units,#jump,.seg,.key span{display:flex;align-items:center;gap:12px}.bar,.context,.detailTop,.units{justify-content:space-between}header{border-bottom:1px solid var(--line)}header .bar{padding:17px 0}.logo{font-size:24px;font-weight:700;letter-spacing:-1.25px;gap:9px}.logo svg{width:33px}
+small,code,.overline,.safe,#subnet,.identity span,.reason,.key span,#status,th,#timing,.cross{font:500 11px/1.5 Mono,monospace;letter-spacing:.09em;text-transform:uppercase;color:var(--dim)}.safe:before,.key span:before,#status:before{content:'';width:7px;height:7px;display:inline-block;background:var(--mint);box-shadow:0 0 12px #80fbd784;border-radius:50%;margin-right:8px}.safe{margin-right:14px}.overline{color:var(--mint);letter-spacing:.13em}
+button,select,input,textarea{background:#131d24;color:#dfeef1;border:1px solid #34454d;border-radius:7px;font:550 14px Space,Arial,sans-serif;padding:10px 15px;cursor:pointer;transition:background .14s,color .15s}
+button:hover:enabled,select:hover,button[aria-pressed=true],#check{background:#233a40;border-color:#55807b;color:var(--mint)}
+button:disabled{opacity:.4;cursor:default}:focus-visible{outline:2px solid #ffe39f;outline-offset:3px}input{cursor:text;min-width:0}input[type=file]{max-width:100%;cursor:pointer}
+.primary,#run{background:var(--mint);border-color:var(--mint);color:#10272a;font-weight:700}.primary:hover:enabled,#run:hover{background:#c3fff6;color:#000}
+h1,h2,p{margin:0}h1{font-size:clamp(38px,4.4vw,64px);letter-spacing:-.068em;font-weight:560;line-height:1.1;margin:7px 0 9px}h2{font-size:20px;line-height:1.35;font-weight:550;letter-spacing:-.04em}p{color:var(--dim);line-height:1.55}.head{padding:34px 0 27px;align-items:end}.head nav{gap:8px}#archive{font:13px Mono,monospace;color:#edf6fa;border:1px solid #45545b;padding:13px;background:#111c22}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(306px,28%);gap:17px}.card,.panel{background:#0f171e;border:1px solid var(--line);border-radius:14px;min-width:0}.map{position:relative;overflow:hidden;display:flex;flex-direction:column;background:radial-gradient(ellipse at 48% 44%,#163037 0%,#0c161d 69%)}
+.top,.mapfoot{padding:17px 22px;flex-wrap:wrap}.top{position:relative;z-index:1}.seg{border:1px solid #35474d;gap:0;padding:3px;border-radius:8px;background:#0a1118}.seg button{padding:6px 16px;font:12px Mono,monospace;border:0;background:transparent}.seg button[aria-pressed=true]{background:#23413f;color:var(--mint);border:0;border-radius:5px}
+#matrix{position:relative;display:grid;place-items:center;margin:auto 0;min-height:0;flex:1}#matrix[hidden],#grid[hidden],[hidden]{display:none!important}
+#field{display:block;width:100%;max-height:470px;overflow:visible}.cross,#rotate{position:absolute;left:22px;top:2%;font-size:22px;font-weight:400;color:#65818c}
+#rotate{right:21px;left:auto;bottom:14px;top:auto;border-radius:50%;width:41px;height:41px;display:grid;place-items:center;padding:0;color:#c5e1e2}
+.pillar{cursor:pointer}.pillar:hover,.pillar.hot{filter:brightness(1.55)}.p3{filter:drop-shadow(0 0 12px #ff5b2955)}.p3.hot{filter:drop-shadow(0 0 14px #ff643774)}.p1{filter:drop-shadow(0 0 10px #33f9ce35)}
+#cursor{animation:enter .27s ease-out}@keyframes enter{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:none}}
+.key{gap:17px}.key span{gap:7px;font-size:11px;letter-spacing:0;text-transform:none;color:#b5c8d0}.key span:before{border-radius:2px;box-shadow:none;background:#45616c;margin:0;width:9px;height:9px}.key span:nth-child(2):before{background:#80ffe1}.key span:nth-child(3):before{background:#ffb465}.key span:nth-child(4):before{background:#ff7248}.mapfoot{border-top:1px solid var(--line);background:#101a21}.mapfoot button{font-size:13px;padding:8px 12px}
+.inspector{display:flex;flex-direction:column;padding:22px 23px}#status{font-size:13px;border-radius:5px;background:#123932;color:#9bffe3;padding:5px 11px}#status:before{background:currentColor;box-shadow:none}#status.warn{background:#41241d;color:#ff976e}
+.boundary{border-bottom:1px solid var(--line);padding:23px 0 20px}.boundary .bar,.units{color:#adc3cc;font-size:14px}.boundary b,.units b{font:14px Mono,monospace;color:white}
+#risk{font-size:clamp(48px,4.5vw,70px);letter-spacing:-.08em;line-height:1.04;font-weight:500;margin:7px 0;color:var(--mint)}.inspector:has(.warn) #risk{color:#ff9267}
+#gauge{display:flex;gap:3px;margin:15px 0 20px}#gauge i{height:14px;flex:1;background:#2c3b42;border-radius:1px}#gauge i.lit{background:#ff8b5c}
+#focus{margin:auto 0;padding:20px 0;min-width:0}.detailTop strong{font-weight:550;font-size:23px;letter-spacing:-.045em}.reason{background:#183e39;color:var(--mint);padding:4px 8px;border-radius:4px;font-size:10px;letter-spacing:.05em}.alert{background:#37291d;color:#ffc28b}
+.identity{margin:15px 0}.identity code{display:block;color:#dcebed;font-size:12px;overflow-wrap:anywhere;letter-spacing:0;text-transform:none;margin:3px 0}.identity span{font-size:10px;letter-spacing:0;text-transform:none}.units{margin-top:19px;padding-top:15px;border-top:1px solid var(--line)}
+#jump{gap:6px}#jump button,#jump input{padding:9px 10px;font-size:13px}#jump input{width:50%;flex:1;background:#0b1116}#uidError{font-size:12px;color:var(--warn)}
+#grid{display:grid;grid-template-columns:repeat(24,1fr);gap:5px;margin:auto 18px;padding:10px;max-height:440px;overflow:auto;align-content:start}#grid button{padding:0;border:0;background:#344c59;aspect-ratio:1;border-radius:2px}#grid .scored{background:var(--mint)}#grid .changed{background:#ffb465}#grid .risk{background:#ff7148}#grid.guarded .risk{background:#344c59}#grid .chosen{outline:2px solid white;outline-offset:2px}#grid button:hover{filter:brightness(1.4)}
+.context{margin:13px 0 22px;font:11px/1.5 Mono,monospace;color:var(--dim);flex-wrap:wrap}.context span:last-child{color:#b7c8d1}
+.panel{padding:20px 23px;margin:12px 0}.panel p,#operator details{margin-top:10px;font-size:14px}.panel .bar{flex-wrap:wrap}#operator{background:linear-gradient(110deg,#123032,#0f191e 65%);border-color:#294347}#operator p{overflow-wrap:anywhere;color:#b6cdd0}
+summary,#timing{cursor:pointer;color:var(--mint);font:550 15px Space,Arial;letter-spacing:0;text-transform:none}#operator summary{font-size:13px}
+#lab{scroll-margin:18px}#lab nav{flex-wrap:wrap}textarea{cursor:text;display:block;width:100%;font:13px/1.5 Mono,monospace;resize:vertical;min-height:185px;padding:12px;margin:14px 0}#open{margin:12px 0 0}.timing{display:grid;grid-template-columns:98px 1fr 86px;align-items:center;gap:8px;margin:12px 0}.timing span{background:var(--mint);height:10px;border-radius:6px;min-width:2px}.timing code:last-child{text-align:right}
+section.bar:not(.head){margin:28px 0 12px}.scroll{overflow:auto;max-height:365px;border:1px solid var(--line);border-radius:10px;margin-bottom:14px}table{width:100%;border-collapse:collapse;text-align:left;white-space:nowrap}td,th{padding:13px 16px;border-bottom:1px solid var(--line)}td{font:12px Mono,monospace;color:#bbcdd5}td:first-child{color:var(--mint)}th{position:sticky;top:0;background:#101b22}tbody tr{cursor:pointer}tbody tr:hover{background:#182830}.warn td{color:#ff986c}
+main>p{font-size:13px}footer{padding:20px 0;margin:25px 0 15px;border-top:1px solid var(--line);color:#b4c6d0;font-size:13px;display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap}footer a{color:var(--mint)}
+@media(max-width:1190px){.mapfoot small{display:none}.shell{width:95%}.inspector{padding:20px}.key{gap:11px}#grid{grid-template-columns:repeat(16,1fr)}}
+@media(max-width:990px){.layout{grid-template-columns:1fr}.inspector{display:grid;grid-template-columns:1fr 1fr;gap:12px 28px;align-content:center}.boundary{grid-column:1;grid-row:2;border:0}#focus{grid-column:2;grid-row:1/4;padding:0}#jump{grid-column:1;grid-row:3}#uidError{grid-column:1}.shell{width:93%}.safe{display:none}.head{flex-wrap:wrap}#field{max-height:410px}}
+@media(max-width:650px){.logo{font-size:20px;gap:5px}.logo svg{width:27px}header .bar{gap:9px;padding:15px 0}nav{gap:6px}button,select{font-size:12px;padding:9px}.head{padding:23px 0 16px;gap:13px}.head nav,#archive{width:100%}.head h1{font-size:37px}.head p,#subnet{font-size:10px;letter-spacing:.04em}.top,.mapfoot{padding:12px 14px}.top h2{font-size:17px}.mapfoot{gap:12px}.key{width:100%;justify-content:space-between;gap:2px}.mapfoot .bar{width:100%}.mapfoot small{display:inline;font-size:9px}.mapfoot button{padding:7px 9px}#rotate{height:34px;width:34px;right:10px;bottom:6px}.cross{left:14px;top:0;font-size:16px}.inspector{display:block;padding:16px}.boundary{border-bottom:1px solid var(--line);padding:6px 0 14px}.boundary #risk{font-size:44px}#gauge{margin:10px 0 13px}#focus{padding:18px 0}.identity code{font-size:11px}.layout{gap:11px}.panel{padding:16px}.context{font-size:10px}.seg button{padding:6px 12px}#grid{grid-template-columns:repeat(12,1fr);margin:4px}#field{width:100%}header nav button{font-size:11px}#import{padding-inline:5px}}
+@media(max-width:380px){header .bar{flex-wrap:wrap}.key span{font-size:10px}.logo{font-size:17px}.logo svg{width:23px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style><header><div class="shell bar">
+<div class="logo"><svg viewBox="0 0 42 38" width="38" fill="none" stroke="#84fce1" stroke-width="3.5" aria-hidden="true"><path d="m2 12 18-10 10 6-18 10zM12 30 30 20 40 26 22 36zM3 12v11l9 6V18m18 2V8l9 5v12"/></svg>Latchgraph</div>
+<nav><span class="safe">Read only</span><button id="import">Open round</button><button class="primary" id="save">Export JSON ↓</button></nav>
+</div></header>
+<main class="shell">
+<section class="head bar"><div><div class="overline">Bittensor &nbsp; / &nbsp; Validator tools</div><h1>Weight inspector</h1><p id="subnet"></p></div>
+<nav><select id="archive" aria-label="Dataset"></select><button id="base">Recorded inputs</button><button id="stress">Uniform stress test</button></nav></section>
+<div class="layout">
+<div class="card map" id="graph"><div class="bar top"><h2>Registration map</h2><div class="seg"><button id="iso" aria-pressed="true">3D</button><button id="tiles" aria-pressed="false">Grid</button></div></div>
+<div id="matrix"><div class="cross">+</div><svg id="field" viewBox="0 0 840 422" role="img" aria-label="Interactive registration map. Use Grid or Jump to UID for keyboard selection."></svg><button id="rotate" title="Rotate map" aria-label="Rotate map"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.5"><path d="M8 11l-4-2 2-4M4 9c6-5 17-2 17 3s-10 8-17 3M12 3v18" /></svg></button></div>
+<div id="grid" hidden aria-label="Inspect a UID"></div>
+<div class="bar mapfoot"><div class="key"><span>Idle</span><span>Scored</span><span>Changed</span><span>At risk</span></div><div class="bar"><small id="fieldMode"></small><button id="guard" aria-pressed="false">Preview guard</button></div></div>
+</div>
+<aside class="card inspector">
+<div class="bar"><small>Score check</small><b id="status"></b></div>
+<div class="boundary"><small>Weight at risk</small><div id="risk"></div><div id="gauge"></div><div class="bar"><span>Changed UIDs</span><b id="count"></b></div></div>
+<div id="focus" aria-live="polite"></div>
+<form id="jump"><input type="text" inputmode="numeric" placeholder="Jump to UID" id="uid" maxlength="5" aria-label="Jump to UID" autocomplete="off"><button type="submit">Go</button><button type="button" id="prev" aria-label="Previous changed UID" title="Previous changed UID">←</button><button type="button" id="next" aria-label="Next changed UID" title="Next changed UID">→</button></form>
+<p role="status" id="uidError"></p>
+</aside>
+</div>
+<div class="context"><span id="source"></span><span id="note"></span></div>
+<div id="operator" class="panel" hidden>
+<div class="bar"><h2>Worker recovery · SQLite replay</h2><button id="run">Replay late results →</button></div>
+<p id="worker" aria-live="polite"></p>
+<details><summary>Eight subnets · how the benchmark works</summary>
+<p>At block 9,785,084 a test harness leases every registration. Even UIDs finish before the process restarts. Odd UIDs reply after block 9,792,284. The SQLite gate preserves unchanged work and rejects old tickets. Each current UID needs a score, including zero. The operator can re-evaluate only the pending identities.</p>
+<p>3,788 of 3,847 current jobs reusable · 59 queued · 23 late replies rejected. Real registration data, simulated workers. Reuse assumes the same scoring task and a policy that permits reuse. This does not measure time or funds saved.</p>
+<a style="color:var(--mint)" href="https://github.com/tang-vu/latchgraph#run-the-worker-gate">Reproduce with Python ↗</a></details></div>
 <details class="panel" id="lab"><summary>Check your own registrations and scores</summary>
 <p>Try the example below. A miner returns with the same key but a later registration. Change its final block from 12 to 1 and run the check again.</p>
 <p>Paste the JSON generated by capture.py or open a file. Each row is [UID, hotkey, registration block]. Runs locally in this tab. Use only public registration data and scores. Limit of 4,096 rows per snapshot and 4 MB per file.</p>
@@ -39,19 +82,9 @@ table{width:100%;border-collapse:collapse;text-align:left;white-space:nowrap}td,
 <details id="speed" class="panel" hidden><summary id="timing"></summary><div id="measures"></div>
 <p>Median time to persist 1,000 replies locally from a simulated SN120 workload, seven trials per batch size. All releases matched after reopening SQLite. Dispatch, scoring, networking and release are outside the timer. Disk performance and batch sizes matter.</p>
 <a style="color:var(--mint)" href="https://github.com/tang-vu/latchgraph/blob/main/measurements.json">Raw timings and environment ↗</a></details>
-<div id="operator" class="panel" hidden>
-<div class="bar"><h2>Worker recovery · SQLite replay</h2><button id="run">Replay late results →</button></div>
-<p id="worker" aria-live="polite"></p>
-<details><summary>Eight subnets · how the benchmark works</summary>
-<p>At block 9,785,084 a test harness leases every registration. Even UIDs finish before the process restarts. Odd UIDs reply after block 9,792,284. The SQLite gate preserves unchanged work and rejects old tickets. Each current UID needs a score, including zero. The operator can re-evaluate only the pending identities.</p>
-<p>3,788 of 3,847 current jobs reusable · 59 queued · 23 late replies rejected. Real registration data, simulated workers. Reuse assumes the same scoring task and a policy that permits reuse. This does not measure time or funds saved.</p>
-<a style="color:var(--mint)" href="https://github.com/tang-vu/latchgraph#run-the-worker-gate">Reproduce with Python ↗</a></details></div>
-<div class="metrics"><div><small>Score check</small><b id="status"></b></div><div><small>Changed UIDs</small><b id="count"></b></div><div><small>Weight at risk</small><b id="risk"></b></div></div>
-<div class="panel"><div class="bar"><h2 id="title">Registration map</h2><div class="key"><span>Idle</span><span>Scored</span><span>Changed · solid if exposed</span></div></div>
-<div id="grid" aria-label="Inspect a UID"></div><div id="focus" aria-live="polite"></div></div>
 <section class="bar"><h2>Weight diff</h2><select id="filter" aria-label="Filter rows"><option value="changed">Changed slots</option><option value="risk">At risk</option><option value="scored">Scored</option><option value="all">All slots</option></select></section>
 <div class="scroll"><table><thead><tr><th>UID</th><th>Reason</th><th>Scored key</th><th>Current key</th><th>Raw u16</th><th>After guard</th></tr></thead><tbody id="rows"></tbody></table></div>
-<p id="note"></p><p>Risk measures the share of the original quantized vector assigned to changed registrations. The guard removes those scores and rescales the rest. This is a replay before subnet clipping, consensus or emissions. CLEAR covers only the supplied positive scores. The worker gate separately requires every current job to finish.</p></main>
+<p>Risk measures the share of the original quantized vector assigned to changed registrations. The guard removes those scores and rescales the rest. This is a replay before subnet clipping, consensus or emissions. CLEAR covers only the supplied positive scores. The worker gate separately requires every current job to finish.</p><footer><span>Historical pairs · No chain writes</span><a href="https://github.com/tang-vu/latchgraph">Source and benchmarks ↗</a></footer></main>
 <script>
 /* ENGINE */
 const measurements=/* TIMINGS */null
@@ -59,11 +92,130 @@ const reports=/* REPORT */null;
 const $=id=>document.getElementById(id),put=(id,s)=>$(id).textContent=s;
 let active=0,selected;
 function node(tag,text){const e=document.createElement(tag);e.textContent=text;return e}
-function detail(r){
- selected=r.uid;document.querySelectorAll('#grid button').forEach(e=>e.classList.toggle('chosen',+e.dataset.uid===r.uid));
- const desc=x=>x?x[0]+' • registered at '+x[1]:'No registration';
- $('focus').replaceChildren(node('b','UID '+r.uid+' / '+r.reason+'  ·  '+r.units+' → '+r.retained+' units'),node('code','Then   '+desc(r.before)),node('code','Now    '+desc(r.after)));
+let rotation=0,flat=false,guarded=false,locations=new Map(),parts=new Map()
+const ns='http://www.w3.org/2000/svg'
+function vector(name,attrs,parent){
+ const e=document.createElementNS(ns,name)
+ for(const [key,v] of Object.entries(attrs))e.setAttribute(key,v)
+ parent.append(e)
+ return e
 }
+const tones=[
+ ['#25414b','#152e37','#0c2028','#46636a'],
+ ['#80ffe1','#0c9185','#04625e','#a7fff6'],
+ ['#ffb465','#bc5c24','#713516','#ffcd95'],
+ ['#ff7248','#e53c1d','#90260f','#ffc5a0']
+]
+function drawField(){
+ const svg=$('field'),v=reports[active],data=v.rows,n=Math.max(4,Math.ceil(Math.sqrt(data.length)))
+ svg.replaceChildren()
+ parts.clear();locations.clear()
+ const d=312/n,h=142/n,pts=[]
+ const grounded=vector('g',{'aria-hidden':true},svg)
+ for(let i=-10;i<=10;i++){
+   const a=420+i*44,b=246+i*20
+   for(const k of [-1,1])vector('path',{d:'M'+a+' '+b+'l'+(k*700)+' '+(-k*318),stroke:'#2b444d','stroke-width':.75,opacity:.37},grounded)
+ }
+ for(let i=-10;i<=10;i++){
+   const a=420-i*44,b=246+i*20
+   vector('path',{d:'M'+(a-650)+' '+(b-295)+'l1300 590',stroke:'#2b444d','stroke-width':.75,opacity:.37},grounded)
+ }
+ data.forEach((r,i)=>{
+   let a=i%n,b=Math.floor(i/n)
+   for(let j=0;j<rotation;j++)[a,b]=[n-1-b,a]
+   const x=420+(a-b)*d,y=104+(a+b+1)*h
+   const size=guarded?r.retained:r.units
+   const kind=guarded&&r.at_risk?0:r.at_risk?3:r.reason!=='stable'?2:size?1:0
+   const height=kind===0?Math.min(12,d*.72):kind===1?24+Math.sqrt(size/65535)*63:kind===3?84:36
+   pts.push({r,x,y,height,kind})
+ })
+ pts.sort((a,b)=>a.y-b.y||a.x-b.x)
+ const g=vector('g',{},svg)
+ for(const {r,x,y,height,kind} of pts){
+   const [top,left,right,stroke]=tones[kind],side=d*.91,half=h*.91
+   const col=vector('g',{transform:'translate('+x.toFixed(2)+' '+(y-height).toFixed(2)+')',class:'pillar p'+kind},g)
+   const f=(x,y)=>x.toFixed(2)+' '+y.toFixed(2)
+   const path=(shape,fill,edge)=>vector('path',{d:shape,fill,stroke:edge,'stroke-width':n>40?.45:.9,'stroke-linejoin':'round'},col)
+   path('M'+f(-side,0)+'L'+f(0,half)+'v'+height+'L'+f(-side,height)+'Z',left,kind?left:'#172e37')
+   path('M'+f(side,0)+'L'+f(0,half)+'v'+height+'L'+f(side,height)+'Z',right,right)
+   path('M'+f(-side,0)+'L'+f(0,half)+' '+f(side,0)+' '+f(0,-half)+'Z',top,stroke)
+   if(kind>0){
+    path('M'+f(-side,5)+'L'+f(0,half+5)+' '+f(side,5),'none',stroke).setAttribute('opacity','.7')
+   }
+   vector('title',{},col).textContent='UID '+r.uid+' · '+r.reason+' · '+(guarded?r.retained:r.units)+' units'
+   col.addEventListener('click',()=>detail(r))
+   locations.set(r.uid,[x,y-height]);parts.set(r.uid,col)
+ }
+ vector('g',{id:'cursor','pointer-events':'none'},svg)
+ put('fieldMode',guarded?'Guarded preview':'Original weights')
+}
+function pin(uid){
+ const marker=$('cursor')
+ if(!marker||!locations.has(uid))return
+ marker.replaceChildren()
+ const [x,y]=locations.get(uid),r=reports[active].rows.find(r=>r.uid===uid)
+ const color=r.at_risk?'#ff865e':'#adffe9'
+ const direction=x<420?-1:1,px=Math.min(746,Math.max(94,x+direction*89)),py=Math.max(22,y-85)
+ vector('path',{d:'M'+x+' '+y+'V'+(py+24)+'L'+px+' '+py,stroke:color,'stroke-width':1.4,fill:'none','stroke-dasharray':'4 3'},marker)
+ vector('circle',{cx:x,cy:y,r:5,stroke:color,'stroke-width':2,fill:'#112027'},marker)
+ vector('rect',{x:px-72,y:py-18,width:144,height:36,rx:5,fill:'#101b20',stroke:color,'stroke-width':1.5},marker)
+ vector('text',{x:px,y:py+6,'text-anchor':'middle',fill:color,'font-family':'Mono,monospace','font-size':18},marker).textContent='UID '+uid.toString().padStart(3,'0')
+ for(const [id,col] of parts)col.classList.toggle('hot',id===uid)
+}
+function detail(r){
+ selected=r.uid;pin(selected)
+ const chosen=$('grid').querySelector('.chosen')
+ if(chosen)chosen.classList.remove('chosen')
+ $('grid').querySelector('[data-uid="'+r.uid+'"]')?.classList.add('chosen')
+ const box=$('focus')
+ box.replaceChildren()
+ const top=node('div','');top.className='detailTop'
+ const title=node('strong','UID '+String(r.uid).padStart(3,'0'))
+ const badge=node('span',r.reason);badge.className=r.reason==='stable'?'reason':'reason alert'
+ top.append(title,badge);box.append(top)
+ for(const [label,value] of [['Scored registration',r.before],['Current registration',r.after]]){
+  const line=node('div','');line.className='identity'
+  line.append(node('small',label),node('code',value?value[0]:'None'))
+  if(value)line.append(node('span','Block '+value[1].toLocaleString('en-US')))
+  box.append(line)
+ }
+ const units=node('div','');units.className='units'
+ units.append(node('small','Weight · u16'),node('b',r.units.toLocaleString('en-US')+' → '+r.retained.toLocaleString('en-US')))
+ box.append(units)
+}
+function switchField(value){
+ flat=value
+ $('matrix').hidden=flat;$('grid').hidden=!flat;$('rotate').hidden=flat
+ $('iso').setAttribute('aria-pressed',!flat);$('tiles').setAttribute('aria-pressed',flat)
+ if(flat)$('grid').querySelector('.chosen')?.scrollIntoView({block:'nearest'})
+}
+$('iso').onclick=()=>switchField(false)
+$('tiles').onclick=()=>switchField(true)
+$('rotate').onclick=()=>{rotation=(rotation+1)%4;drawField();pin(selected)}
+$('guard').onclick=()=>{
+ guarded=!guarded
+ $('guard').setAttribute('aria-pressed',guarded)
+ put('guard',guarded?'Show original':'Preview guard')
+ $('grid').classList.toggle('guarded',guarded)
+ drawField();pin(selected)
+}
+function walk(dir){
+ const all=reports[active].rows
+ const subset=all.filter(r=>r.reason!=='stable')
+ const choices=subset.length?subset:all
+ const match=choices.findIndex(r=>r.uid===selected)
+ const next=match<0?(dir<0?choices.length-1:0):(match+dir+choices.length)%choices.length
+ detail(choices[next])
+}
+$('prev').onclick=()=>walk(-1);$('next').onclick=()=>walk(1)
+$('jump').onsubmit=e=>{
+ e.preventDefault()
+ const input=$('uid'),r=reports[active].rows.find(r=>r.uid===Number(input.value))
+ if(!r||!/^\d+$/.test(input.value)){put('uidError','UID absent from this pair.');return}
+ put('uidError','');detail(r)
+ if(flat)$('grid').querySelector('.chosen')?.scrollIntoView({block:'nearest'})
+}
+$('import').onclick=()=>{$('lab').open=true;$('lab').scrollIntoView({block:'start'});$('input').focus({preventScroll:true})}
 function rows(){
  const filter=$('filter').value, box=$('rows');box.replaceChildren();
  for(const r of reports[active].rows){
@@ -71,7 +223,7 @@ function rows(){
  const short=x=>x?x[0].slice(0,6)+'…'+x[0].slice(-5):'—';
  const tr=node('tr','');if(r.at_risk)tr.className='warn';
  for(const v of [r.uid,r.reason,short(r.before),short(r.after),r.units,r.retained])tr.append(node('td',v));
- tr.onclick=()=>detail(r);box.append(tr)}
+ tr.tabIndex=0;tr.onclick=()=>{detail(r);$('focus').scrollIntoView({block:'center'})};tr.onkeydown=e=>{if(e.key==='Enter')tr.click()};box.append(tr)}
  if(!box.children.length){const td=node('td','No slots match this filter.');td.colSpan=6;box.append(node('tr',''));box.firstChild.append(td)}
 }
 const gallery=!!reports[0].work
@@ -126,7 +278,14 @@ $('base').hidden=gallery
 function show(i){
  $('save').disabled=false
  if(i!==original)put('message','')
- active=i;const v=reports[i];put('source',v.source);put('subnet',v.network+' / SN'+v.netuid+' / blocks '+v.start+' → '+v.end);
+ active=i;const v=reports[i];
+ guarded=false;rotation=0;put('uidError','');$('uid').value=''
+ $('guard').setAttribute('aria-pressed','false');put('guard','Preview guard');$('grid').classList.remove('guarded')
+ drawField()
+ const gauge=$('gauge');gauge.replaceChildren()
+ for(let j=0;j<52;j++){const segment=node('i','');if(j<Math.round(v.exposed*52))segment.className='lit';gauge.append(segment)}
+ gauge.setAttribute('aria-hidden','true')
+ put('source',v.source);put('subnet',v.network+' · SN'+v.netuid+' · blocks '+v.start+' → '+v.end);
  if(gallery)$('archive').value=i
  $('operator').hidden=!v.work
  if(v.work){
@@ -143,7 +302,7 @@ function show(i){
  }
  put('status',v.status);$('status').className=v.status==='HOLD'?'warn':'';
  put('risk',(v.exposed*100).toFixed(2)+'%');put('count',v.churn+' / '+v.rows.length);
- put('note',v.stale.length+' scored slots require a fresh evaluation. '+(v.retained_units?'Review the remaining vector before use.':'No surviving weight. Do not broadcast.'));
+ put('note',(v.stale.length===1?'1 stale score':v.stale.length+' stale scores')+' · '+(v.retained_units?'Preview only, before clipping':'No surviving weight. Do not broadcast.'));
  $('base').setAttribute('aria-pressed',i===0);$('stress').setAttribute('aria-pressed',i===1);
  $('grid').replaceChildren();for(const r of v.rows){
  const el=node('button','');el.title='UID '+r.uid+' · '+r.reason;el.setAttribute('aria-label',el.title);el.dataset.uid=r.uid;
