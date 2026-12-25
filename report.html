@@ -38,12 +38,22 @@ main>p{font-size:13px}footer{padding:20px 0;margin:25px 0 15px;border-top:1px so
 @media(max-width:650px){.logo{font-size:20px;gap:5px}.logo svg{width:27px}header .bar{gap:9px;padding:15px 0}nav{gap:6px}button,select{font-size:12px;padding:9px}.head{padding:23px 0 16px;gap:13px}.head nav,#archive{width:100%}.head h1{font-size:37px}.head p,#subnet{font-size:10px;letter-spacing:.04em}.top,.mapfoot{padding:12px 14px}.top h2{font-size:17px}.mapfoot{gap:12px}.key{width:100%;justify-content:space-between;gap:2px}.mapfoot .bar{width:100%}.mapfoot small{display:inline;font-size:9px}.mapfoot button{padding:7px 9px}#rotate{height:34px;width:34px;right:10px;bottom:6px}.cross{left:14px;top:0;font-size:16px}.inspector{display:block;padding:16px}.boundary{border-bottom:1px solid var(--line);padding:6px 0 14px}.boundary #risk{font-size:44px}#gauge{margin:10px 0 13px}#focus{padding:18px 0}.identity code{font-size:11px}.layout{gap:11px}.panel{padding:16px}.context{font-size:10px}.seg button{padding:6px 12px}#grid{grid-template-columns:repeat(12,1fr);margin:4px}#field{width:100%}header nav button{font-size:11px}#import{padding-inline:5px}}
 @media(max-width:380px){header .bar{flex-wrap:wrap}.key span{font-size:10px}.logo{font-size:17px}.logo svg{width:23px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+#decision{font-size:15px;letter-spacing:-.01em;margin-top:8px;color:#c1d1d7;line-height:1.45}
+.head{padding:24px 0 20px}
+.identity details summary{color:#c1d5dc;font:13px/1.6 Mono,monospace;letter-spacing:0;overflow-wrap:anywhere}
+.identity details code{margin:8px 0;padding:8px;background:#070f14;border-radius:5px;user-select:all}
+.identity details summary:hover{color:var(--mint)}
+#matrix{overflow:hidden}#graph{background:radial-gradient(ellipse at 48% 44%,#183339 0%,#0c161d 69%)}
+#field{max-height:433px}.inspector{padding:19px 22px}.boundary{padding-top:14px;padding-bottom:14px}.identity{margin:12px 0}.top,.mapfoot{padding-block:14px}
+#jump:focus-within{border-color:var(--mint)}
+@media(max-width:650px){#decision{font-size:13px}.head{padding-block:17px 13px}.inspector{padding:15px}#field{transform:scale(1.1);transform-origin:50% 58%}.top{padding-bottom:5px}#matrix{padding:9px 0}.cross{display:none}}
 </style><header><div class="shell bar">
 <div class="logo"><svg viewBox="0 0 42 38" width="38" fill="none" stroke="#84fce1" stroke-width="3.5" aria-hidden="true"><path d="m2 12 18-10 10 6-18 10zM12 30 30 20 40 26 22 36zM3 12v11l9 6V18m18 2V8l9 5v12"/></svg>Latchgraph</div>
 <nav><span class="safe">Read only</span><button id="import">Open round</button><button class="primary" id="save">Export JSON ↓</button></nav>
 </div></header>
 <main class="shell">
-<section class="head bar"><div><div class="overline">Bittensor &nbsp; / &nbsp; Validator tools</div><h1>Weight inspector</h1><p id="subnet"></p></div>
+<section class="head bar"><div><div class="overline">Bittensor &nbsp; / &nbsp; Validator tools</div><h1>Weight inspector</h1><p id="subnet"></p><p id="decision" aria-live="polite"></p></div>
 <nav><select id="archive" aria-label="Dataset"></select><button id="base">Recorded inputs</button><button id="stress">Uniform stress test</button></nav></section>
 <div class="layout">
 <div class="card map" id="graph"><div class="bar top"><h2>Registration map</h2><div class="seg"><button id="iso" aria-pressed="true">3D</button><button id="tiles" aria-pressed="false">Grid</button></div></div>
@@ -129,6 +139,11 @@ function drawField(){
    const height=kind===0?Math.min(12,d*.72):kind===1?24+Math.sqrt(size/65535)*63:kind===3?84:36
    pts.push({r,x,y,height,kind})
  })
+ if(data.length<10){
+   const x=pts.map(p=>p.x),y=pts.map(p=>p.y)
+   const dx=420-(Math.min(...x)+Math.max(...x))/2,dy=245-(Math.min(...y)+Math.max(...y))/2
+   for(const pt of pts){pt.x+=dx;pt.y+=dy}
+ }
  pts.sort((a,b)=>a.y-b.y||a.x-b.x)
  const g=vector('g',{},svg)
  for(const {r,x,y,height,kind} of pts){
@@ -148,6 +163,8 @@ function drawField(){
  }
  vector('g',{id:'cursor','pointer-events':'none'},svg)
  put('fieldMode',guarded?'Guarded preview':'Original weights')
+ const help=v.stale.length===1?'Recheck UID '+v.stale[0]+' before publishing. Its registration changed.':v.stale.length?'Recheck '+v.stale.length+' scores tied to changed registrations before publishing.':'No positive score is tied to a changed registration.'
+ put('decision',guarded?(v.stale.length?'Preview only. '+v.stale.length+(v.stale.length===1?' stale score removed.':' stale scores removed.')+(v.retained_units?' Surviving weights are rescaled.':' No weight survives.'):'Preview only. Every positive score survives the guard.'):help)
 }
 function pin(uid){
  const marker=$('cursor')
@@ -175,7 +192,13 @@ function detail(r){
  top.append(title,badge);box.append(top)
  for(const [label,value] of [['Scored registration',r.before],['Current registration',r.after]]){
   const line=node('div','');line.className='identity'
-  line.append(node('small',label),node('code',value?value[0]:'None'))
+  line.append(node('small',label))
+  if(value && value[0].length>22){
+   const details=node('details',''),short=node('summary',value[0].slice(0,10)+'…'+value[0].slice(-8))
+   short.title='Expand full hotkey'
+   details.append(short,node('code',value[0]))
+   line.append(details)
+  }else line.append(node('code',value?value[0]:'None'))
   if(value)line.append(node('span','Block '+value[1].toLocaleString('en-US')))
   box.append(line)
  }
