@@ -1,0 +1,44 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:05.910
+On Bittensor, a score can outlive the miner who earned it.
+
+00:00:05.910 --> 00:00:07.850
+Look at slot 32.
+
+00:00:07.850 --> 00:00:11.470
+Between these snapshots, it changed hands.
+
+00:00:11.470 --> 00:00:17.690
+That single slot held over eight percent
+of our sample weight.
+
+00:00:17.690 --> 00:00:19.420
+Preview the guard.
+
+00:00:19.420 --> 00:00:23.590
+The stale score drops to zero before publication.
+
+00:00:23.590 --> 00:00:26.950
+Now replay late replies against those real registrations.
+
+00:00:26.950 --> 00:00:28.860
+The timing is simulated.
+
+00:00:28.860 --> 00:00:31.450
+Eleven replies get rejected.
+
+00:00:31.450 --> 00:00:35.700
+Only 19 slots need another look.
+
+00:00:35.700 --> 00:00:37.950
+Switch to subnet 64.
+
+00:00:37.950 --> 00:00:41.000
+The same checks give us the all clear.
+
+00:00:41.000 --> 00:00:45.400
+Try your own snapshots, or export the evidence.
+
+00:00:45.400 --> 00:00:49.000
+Latchgraph runs offline, without a wallet.

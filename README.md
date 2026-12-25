@@ -4,7 +4,7 @@
 
 A score can outlive a registration. Latchgraph binds every score to its original UID, hotkey and registration block. It compares that identity with a second metagraph and flags removed, reassigned and re-registered slots. Everything after capture runs offline. No wallet or write access.
 
-[Open the live replay](https://tang-vu.github.io/latchgraph/) · [Watch the 49-second walkthrough](https://tang-vu.github.io/latchgraph/latchgraph.mp4)
+[Open the live replay](https://tang-vu.github.io/latchgraph/) · [Watch the 49-second walkthrough](https://tang-vu.github.io/latchgraph/latchgraph.mp4?v=5be9cfb436) · [English captions](latchgraph.vtt)
 
 **New in the live replay** · Start with SN1. UID 32 changed owners and held 8.43% of the quantized incentive proxy. Click **Replay late results** and inspect the retry queue. Switch to SN3 to see growth, SN64 for a clean control or the short stress case from the [original video](control.mp4). The JSON export includes the decision and per-UID diff.
 
@@ -14,15 +14,15 @@ Select **Open round** to check your own registrations and scores. Two identities
 
 **Read the map** · Choose a column, rotate the map or use **Grid** and **Jump to UID**. Teal shows scored registrations, amber marks changed slots and red marks stale scores. Height emphasizes status. Use the inspector for exact units and expand either key to see it in full. **Preview guard** removes stale scores from the preview and rescales the remaining weights. It never publishes.
 
-<details><summary>Original video walkthrough · earlier interface</summary>
+<details><summary>Demo frames · current interface</summary>
 
-![Inspect an exposed score on SN1](latchgraph-1.png)
+![Inspect the registration map](latchgraph-1.png)
 
-![Rebuild the retry queue](latchgraph-2.png)
+![Measure the incentive proxy on UID 32](latchgraph-2.png)
 
-![Catch newly registered miners](latchgraph-3.png)
+![Inspect the worker replay after a restart](latchgraph-3.png)
 
-![Compare a stable control](latchgraph-4.png)
+![Compare the clean control on SN64](latchgraph-4.png)
 
 </details>
 
