@@ -10,13 +10,13 @@ A score can outlive a registration. Latchgraph binds every score to its original
 
 ### Try to fool the gate
 
-Open **Check your own registrations and scores**. Two identities share a snapshot. Ada kept her key but registered again at block 12. The gate holds the batch. Change 12 to 1 and check again. You can also load a capture.py file. The comparison runs locally, including in a downloaded copy. It cannot validate the origin or completeness of snapshots. The browser accepts up to 4,096 registrations per snapshot. Run `node --test test_compare.cjs` to compare every bundled UID with Python.
+Select **Open round** to check your own registrations and scores. Two identities share a snapshot. Ada kept her key but registered again at block 12. The gate holds the batch. Change 12 to 1 and check again. You can also load a capture.py file. The comparison runs locally, including in a downloaded copy. It cannot validate the origin or completeness of snapshots. The browser accepts up to 4,096 registrations per snapshot. Run `node --test test_compare.cjs` to compare every bundled UID with Python.
 
-## Walkthrough in four frames
+**Read the map** · Choose a column, rotate the map or use **Grid** and **Jump to UID**. Teal shows scored registrations, amber marks changed slots and red marks stale scores. Height emphasizes status. Use the inspector for exact units and expand either key to see it in full. **Preview guard** removes stale scores from the preview and rescales the remaining weights. It never publishes.
+
+<details><summary>Original video walkthrough · earlier interface</summary>
 
 ![Inspect an exposed score on SN1](latchgraph-1.png)
-
-<details><summary>View the remaining steps</summary>
 
 ![Rebuild the retry queue](latchgraph-2.png)
 
